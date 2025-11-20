@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影子路径 Shadow Path</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@300;400;700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #2c3e50;
+            font-family: 'Noto Sans SC', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: #fff;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            transition: filter 1s ease;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            margin: 0;
+            font-family: 'Ma Shan Zheng', cursive;
+            font-size: 42px;
+            font-weight: 400;
+            letter-spacing: 2px;
+            color: #fff;
+            opacity: 0.9;
+        }
+
+        .level-info {
+            font-size: 16px;
+            font-weight: 300;
+            opacity: 0.8;
+            margin-top: 5px;
+            letter-spacing: 2px;
+            color: #fff;
+        }
+
+        .controls {
+            text-align: right;
+            font-size: 12px;
+            opacity: 0.7;
+            line-height: 1.6;
+            font-weight: 400;
+            color: #fff;
+        }
+
+        .hint-box {
+            position: absolute;
+            bottom: 400px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffffff;
+            padding: 12px 30px;
+            font-size: 16px;
+            letter-spacing: 2px;
+            opacity: 0;
+            text-align: center;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(5px);
+            border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: opacity 1s;
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+
+        .action-area {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            pointer-events: auto;
+            display: flex;
+            gap: 15px;
+        }
+
+        .game-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.4);
+            color: white;
+            padding: 10px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Noto Sans SC', sans-serif;
+            border-radius: 20px;
+            backdrop-filter: blur(5px);
+            display: none; 
+        }
+
+        .game-btn:hover {
+            background: rgba(255,255,255,0.4);
+            transform: translateY(-2px);
+        }
+
+        .game-btn.active {
+            background: #fff;
+            color: #333;
+            box-shadow: 0 0 15px rgba(255,255,255,0.6);
+        }
+
+        #modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(20, 20, 30, 0.6);
+            backdrop-filter: blur(15px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1.2s ease;
+            z-index: 20;
+        }
+
+        #modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #modalTitle {
+            font-family: 'Ma Shan Zheng', cursive;
+            font-size: 48px;
+            color: #fff;
+            letter-spacing: 5px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+        
+        #modalSub {
+            font-size: 14px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 40px;
+            letter-spacing: 2px;
+        }
+
+        .next-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 12px 50px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.5s ease;
+            border-radius: 50px;
+            letter-spacing: 3px;
+        }
+
+        .next-btn:hover {
+            background: rgba(255,255,255,0.1);
+            box-shadow: 0 0 30px rgba(255,255,255,0.2);
+            letter-spacing: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="ui-layer">
+            <div class="header">
+                <div>
+                    <h1 id="gameTitle">影 之 径</h1>
+                    <div class="level-info" id="levelDisplay">序章 · 启程</div>
+                </div>
+                <div class="controls">
+                    移动鼠标指引光芒<br>
+                    [SPACE] 暂停 · [R] 重置
+                </div>
+            </div>
+            
+            <div class="hint-box" id="hintText">寻找通途</div>
+
+            <div class="action-area">
+                <button id="switchLightBtn" class="game-btn">切换光源 (Tab)</button>
+            </div>
+        </div>
+
+        <div id="modal">
+            <h2 id="modalTitle">光 影 交 错</h2>
+            <p id="modalSub">旅途得以继续</p>
+            <button class="next-btn" id="nextBtn">继续前行</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const uiLevel = document.getElementById('levelDisplay');
+        const uiHint = document.getElementById('hintText');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modalTitle');
+        const nextBtn = document.getElementById('nextBtn');
+        const switchLightBtn = document.getElementById('switchLightBtn');
+
+        const GRAVITY = 0.35;
+        const PLAYER_SPEED = 1.2;
+        const MAX_SLOPE = 1.4;
+        const LOOK_AHEAD_DIST = 20;
+
+        const THEMES = {
+            dawn: { bg: ['#a18cd1', '#fbc2eb'], block: '#fff', shadow: 'rgba(74, 60, 90, 0.4)' },
+            dusk: { bg: ['#355C7D', '#6C5B7B', '#C06C84'], block: '#ffeaa7', shadow: 'rgba(20, 10, 30, 0.5)' },
+            night: { bg: ['#0f2027', '#203a43', '#2c5364'], block: '#cfd8dc', shadow: 'rgba(0, 0, 0, 0.6)' },
+            dream: { bg: ['#E0EAFC', '#CFDEF3'], block: '#fff', shadow: 'rgba(100, 100, 120, 0.2)' },
+            golden: { bg: ['#CAC531', '#F3F9A7'], block: '#333', shadow: 'rgba(50, 50, 20, 0.3)' }
+        };
+
+        let gameState = {
+            level: 1,
+            mouseX: 0,
+            mouseY: 0,
+            activeLightIndex: 0,
+            isPaused: false,
+            isLevelComplete: false,
+            time: 0,
+            shakeSeed: 0
+        };
+
+        // --- 输入控制 ---
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            gameState.mouseX = e.clientX - rect.left;
+            gameState.mouseY = e.clientY - rect.top;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') gameState.isPaused = !gameState.isPaused;
+            if (e.code === 'KeyR') resetLevel();
+            if (e.code === 'Tab' || e.code === 'KeyQ') {
+                e.preventDefault(); // 防止Tab切出
+                switchLight();
+            }
+        });
+
+        switchLightBtn.addEventListener('click', switchLight);
+        nextBtn.addEventListener('click', () => {
+            loadLevel(gameState.level + 1);
+            modal.classList.remove('active');
+        });
+
+        function switchLight() {
+            if (currentLevelData && currentLevelData.lights && currentLevelData.lights.length > 1) {
+                gameState.activeLightIndex = (gameState.activeLightIndex + 1) % currentLevelData.lights.length;
+                switchLightBtn.classList.add('active');
+                setTimeout(() => switchLightBtn.classList.remove('active'), 200);
+            }
+        }
+
+        function resetLevel() {
+            loadLevel(gameState.level);
+        }
+
+        function levelComplete() {
+            modal.classList.add('active');
+            if (gameState.level === levels.length) {
+                modalTitle.innerText = "旅 途 终 点";
+                document.getElementById('modalSub').innerText = "感谢游玩";
+                nextBtn.innerText = "重头再来";
+            } else {
+                modalTitle.innerText = "光 影 交 错";
+                document.getElementById('modalSub').innerText = "旅途得以继续";
+                nextBtn.innerText = "继续前行";
+            }
+        }
+
+        // --- 类定义 ---
+        class Vec2 {
+            constructor(x, y) { this.x = x; this.y = y; }
+            add(v) { return new Vec2(this.x + v.x, this.y + v.y); }
+            sub(v) { return new Vec2(this.x - v.x, this.y - v.y); }
+            mult(s) { return new Vec2(this.x * s, this.y * s); }
+            mag() { return Math.sqrt(this.x * this.x + this.y * this.y); }
+            norm() { let m = this.mag(); return m === 0 ? new Vec2(0,0) : new Vec2(this.x/m, this.y/m); }
+            rotate(angle) {
+                let cos = Math.cos(angle);
+                let sin = Math.sin(angle);
+                return new Vec2(this.x * cos - this.y * sin, this.x * sin + this.y * cos);
+            }
+        }
+
+        class Particle {
+            constructor(w, h) { this.init(w, h); }
+            init(w, h) {
+                this.x = Math.random() * w;
+                this.y = Math.random() * h;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 3;
+                this.alpha = Math.random() * 0.5 + 0.1;
+                this.life = Math.random() * 100 + 100;
+            }
+            update(w, h) {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life--;
+                if (this.life < 0 || this.x < 0 || this.x > w || this.y < 0 || this.y > h) this.init(w, h);
+            }
+            draw(ctx) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class ParticleSystem {
+            constructor(count) {
+                this.particles = [];
+                for(let i=0; i<count; i++) this.particles.push(new Particle(canvas.width, canvas.height));
+            }
+            updateAndDraw(ctx, w, h) {
+                this.particles.forEach(p => { p.update(w, h); p.draw(ctx); });
+            }
+        }
+
+        class Block {
+            constructor(x, y, w, h, type = 'static', props = {}) {
+                this.x = x; this.y = y; this.w = w; this.h = h;
+                this.initialX = x; this.initialY = y;
+                this.type = type; this.props = props; this.swayAngle = 0;
+            }
+
+            update(time, mouseX) {
+                if (this.type === 'moving') {
+                    const offset = Math.sin(time * this.props.speed) * this.props.range;
+                    if (this.props.axis === 'y') this.y = this.initialY + offset;
+                    else this.x = this.initialX + offset;
+                }
+                if (this.type === 'sway') {
+                    let targetAngle = (mouseX - canvas.width/2) * 0.0005; 
+                    this.swayAngle += (targetAngle - this.swayAngle) * 0.05;
+                    this.swayAngle += Math.sin(time * 0.005) * 0.02;
+                }
+            }
+
+            getCorners() {
+                let cx = this.x + this.w/2;
+                let cy = this.y + this.h/2;
+                let corners = [
+                    new Vec2(this.x, this.y), new Vec2(this.x + this.w, this.y),
+                    new Vec2(this.x + this.w, this.y + this.h), new Vec2(this.x, this.y + this.h)
+                ];
+                if (this.type === 'sway' || this.type === 'rotate') {
+                    let angle = this.type === 'sway' ? this.swayAngle : (this.props.angle || 0);
+                    corners = corners.map(p => {
+                        let rel = p.sub(new Vec2(cx, cy));
+                        let rot = rel.rotate(angle);
+                        return rot.add(new Vec2(cx, cy));
+                    });
+                }
+                return corners;
+            }
+
+            draw(ctx, theme) {
+                let corners = this.getCorners();
+                drawRoughPoly(ctx, corners, theme.block, true);
+                if (this.type === 'mirror') {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(corners[0].x, corners[0].y);
+                    ctx.lineTo(corners[1].x, corners[1].y);
+                    ctx.stroke();
+                    ctx.fillStyle = 'rgba(200, 230, 255, 0.4)';
+                    ctx.fill();
+                }
+            }
+        }
+
+        class Portal {
+            constructor(x, y, r, id, targetId) {
+                this.x = x; this.y = y; this.r = r; this.id = id; this.targetId = targetId;
+            }
+            draw(ctx, time) {
+                ctx.save(); ctx.translate(this.x, this.y);
+                ctx.rotate(time * 0.002);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; ctx.lineWidth = 2;
+                for(let i=0; i<3; i++) {
+                   ctx.beginPath();
+                   let r = this.r - i*5 + Math.sin(time*0.01 + i)*2;
+                   if(r > 0) {
+                       for (let a=0; a<Math.PI*2; a+=0.5) {
+                           let rOffset = (Math.random()-0.5)*2;
+                           let px = Math.cos(a) * (r+rOffset);
+                           let py = Math.sin(a) * (r+rOffset);
+                           if (a===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                       }
+                       ctx.closePath(); ctx.stroke();
+                   }
+                }
+                ctx.restore();
+            }
+        }
+
+        class Player {
+            constructor(x, y) {
+                this.pos = new Vec2(x, y); this.w = 12; this.h = 22;
+                this.vel = new Vec2(0, 0); this.onGround = false;
+                this.state = 'IDLE'; this.spawnPos = new Vec2(x, y);
+                this.canMoveForward = false; this.facing = 1;
+            }
+
+            reset() {
+                this.pos = new Vec2(this.spawnPos.x, this.spawnPos.y);
+                this.vel = new Vec2(0, 0); this.state = 'IDLE';
+            }
+
+            getGroundYAt(checkX, blocks, shadows) {
+                let groundY = Infinity;
+                // 射线检测法
+                for (let block of blocks) {
+                    let corners = block.getCorners();
+                    for (let i=0; i<corners.length; i++) {
+                        let p1 = corners[i];
+                        let p2 = corners[(i+1)%corners.length];
+                        if (p1.x === p2.x) continue;
+                        let minX = Math.min(p1.x, p2.x);
+                        let maxX = Math.max(p1.x, p2.x);
+                        if (checkX >= minX && checkX <= maxX) {
+                            let t = (checkX - p1.x) / (p2.x - p1.x);
+                            let y = p1.y + t * (p2.y - p1.y);
+                            if (y < groundY) groundY = y;
+                        }
+                    }
+                }
+                for (let shadow of shadows) {
+                    for(let i=0; i<shadow.poly.length; i++) {
+                        let p1 = shadow.poly[i];
+                        let p2 = shadow.poly[(i+1)%shadow.poly.length];
+                        if (checkX >= Math.min(p1.x, p2.x) && checkX <= Math.max(p1.x, p2.x)) {
+                             let t = (checkX - p1.x) / (p2.x - p1.x);
+                             let y = p1.y + t * (p2.y - p1.y);
+                             let slope = Math.abs((p2.y - p1.y)/(p2.x - p1.x));
+                             if (slope < MAX_SLOPE && y < groundY) groundY = y;
+                        }
+                    }
+                }
+                return groundY;
+            }
+
+            update(blocks, shadows, goal, triggerZones) {
+                if (this.state === 'WON' || this.state === 'DEAD') return;
+                let currentGroundY = this.getGroundYAt(this.pos.x, blocks, shadows);
+                if (currentGroundY !== Infinity && this.pos.y + this.h >= currentGroundY - 8 && this.pos.y + this.h <= currentGroundY + 15) {
+                    this.onGround = true; this.vel.y = 0; this.pos.y = currentGroundY - this.h;
+                } else {
+                    this.onGround = false;
+                }
+
+                this.canMoveForward = false;
+                if (this.onGround) {
+                    let nextGroundY = this.getGroundYAt(this.pos.x + LOOK_AHEAD_DIST * this.facing, blocks, shadows);
+                    if (nextGroundY !== Infinity && Math.abs(nextGroundY - currentGroundY) < 25) this.canMoveForward = true;
+                    if (Math.abs((this.pos.x + LOOK_AHEAD_DIST) - goal.x) < 30) this.canMoveForward = true;
+                }
+
+                if (this.onGround) {
+                    let allTriggersActive = true;
+                    if (triggerZones && triggerZones.length > 0) allTriggersActive = triggerZones.every(z => z.active);
+                    if (this.canMoveForward && allTriggersActive) {
+                        this.state = 'WALKING'; this.pos.x += PLAYER_SPEED * this.facing;
+                    } else {
+                        this.state = 'IDLE';
+                    }
+                } else {
+                    this.state = 'FALLING'; this.vel.y += GRAVITY; this.pos.y += this.vel.y;
+                }
+
+                if (this.pos.y > canvas.height + 100) {
+                    this.state = 'DEAD'; setTimeout(() => this.reset(), 800);
+                }
+                if (this.pos.sub(goal).mag() < 30) {
+                    this.state = 'WON'; gameState.isLevelComplete = true; setTimeout(levelComplete, 500);
+                }
+            }
+
+            draw(ctx) {
+                ctx.save(); ctx.translate(this.pos.x, this.pos.y);
+                ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(255,255,255,0.8)'; ctx.shadowBlur = 10;
+                drawRoughRect(ctx, -this.w/2, 0, this.w, this.h, '#fff');
+                if (this.state === 'WALKING') {
+                    ctx.strokeStyle = '#ff7675'; ctx.lineWidth = 3; ctx.beginPath();
+                    ctx.moveTo(0, 6);
+                    let offset = Math.sin(gameState.time * 0.015) * 10;
+                    ctx.quadraticCurveTo(-15, 6 - offset, -20 - offset/2, 10);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawRoughRect(ctx, x, y, w, h, color) {
+            let poly = [{x:x, y:y}, {x:x+w, y:y}, {x:x+w, y:y+h}, {x:x, y:y+h}];
+            drawRoughPoly(ctx, poly, color, true);
+        }
+
+        function drawRoughPoly(ctx, points, color, fill=true) {
+            ctx.beginPath(); const shake = 1.5; 
+            points.forEach((p, i) => {
+                let rx = (Math.random()-0.5)*shake; let ry = (Math.random()-0.5)*shake;
+                if(i===0) ctx.moveTo(p.x+rx, p.y+ry); else ctx.lineTo(p.x+rx, p.y+ry);
+            });
+            ctx.closePath();
+            if(fill) { ctx.fillStyle = color; ctx.fill(); }
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+
+        // --- 关卡数据 ---
+        let lights = [], portals = [], triggers = [], player, blocks, goal, theme, currentLevelData;
+        let particleSystem = new ParticleSystem(50);
+        let shadows = [];
+
+        const levels = [
+            // Level 1
+            {
+                id: 1, title: "初遇", theme: THEMES.dawn,
+                hint: "光影指引方向",
+                lights: [{x: 100, y: 100, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [ 
+                            new Block(150, cy+20, 100, h-(cy+20)), 
+                            new Block(w/2-50, cy-50, 100, h-(cy-50)) 
+                        ]
+                    };
+                }
+            },
+            // Level 2
+            {
+                id: 2, title: "断桥", theme: THEMES.dawn,
+                hint: "寻找角度，跨越虚空",
+                lights: [{x: 100, y: 100, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6; 
+                    return {
+                        player: new Player(250, cy),
+                        goal: new Vec2(w - 250, cy),
+                        blocks: [
+                            new Block(200, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-40, cy+20, 80, h-(cy+20)),
+                            new Block(w-300, cy+20, 100, h-(cy+20))
+                        ]
+                    };
+                }
+            },
+            // Level 3: 遮挡 (高塔)
+            {
+                id: 3, title: "高塔", theme: THEMES.dusk,
+                hint: "光线可以绕过高墙",
+                lights: [{x: 100, y: 100, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-40, cy-200, 80, h-(cy-200)), // 高塔
+                            new Block(w-250, cy+20, 100, h-(cy+20))
+                        ]
+                    };
+                }
+            },
+            // Level 4: 阶梯
+            {
+                id: 4, title: "阶梯", theme: THEMES.dusk,
+                hint: "层层递进",
+                lights: [{x: 100, y: 100, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy-150),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-100, cy, 50, h-cy),
+                            new Block(w/2, cy-50, 50, h-(cy-50)),
+                            new Block(w/2+100, cy-100, 50, h-(cy-100)),
+                            new Block(w-250, cy-150, 100, h-(cy-150))
+                        ]
+                    };
+                }
+            },
+            // Level 5: 动态
+            {
+                id: 5, title: "律动", theme: THEMES.night,
+                hint: "等待时机，瞬间连接",
+                lights: [{x: 100, y: 100, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-40, cy-100, 80, 80, 'moving', { axis: 'y', range: 80, speed: 0.002 }),
+                            new Block(w-250, cy+20, 100, h-(cy+20))
+                        ]
+                    };
+                }
+            },
+            // Level 6: 双影
+            {
+                id: 6, title: "双子", theme: THEMES.night,
+                hint: "切换光源 [TAB]，左右光源分别构建路径",
+                hasSwitch: true,
+                lights: [
+                    {x: 100, y: 150, active: true}, 
+                    {x: w => w-100, y: 150, active: false}
+                ],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)), // 起点
+                            new Block(w/3, cy-50, 60, h-(cy-50)), // 左侧岛柱
+                            new Block(w*2/3, cy-50, 60, h-(cy-50)), // 右侧岛柱
+                            new Block(w-250, cy+20, 100, h-(cy+20)) // 终点
+                        ]
+                    };
+                }
+            },
+            // Level 7: 摇摆
+            {
+                id: 7, title: "风语", theme: THEMES.dusk,
+                hint: "风吹影动，捕捉瞬间",
+                lights: [{x: w=>w/2, y: 100, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-40, cy-200, 80, 150, 'sway'),
+                            new Block(w-250, cy+20, 100, h-(cy+20))
+                        ]
+                    };
+                }
+            },
+             // Level 8: 符文
+            {
+                id: 8, title: "印记", theme: THEMES.golden,
+                hint: "调整影子，同时也覆盖空中的符文",
+                lights: [{x: 150, y: 150, active: true}],
+                triggers: [{x: w=>w/2, y: h=>h*0.6 - 50, r: 20, active: false}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-100, cy-100, 50, h-(cy-100)),
+                            new Block(w/2+50, cy-100, 50, h-(cy-100)),
+                            new Block(w-250, cy+20, 100, h-(cy+20))
+                        ]
+                    };
+                }
+            },
+            // Level 9: 镜像
+            {
+                id: 9, title: "镜界", theme: THEMES.dream,
+                hint: "镜面会反射影子的方向",
+                lights: [{x: 150, y: 150, active: true}],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy+50),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-40, cy-50, 80, h-(cy-50)),
+                            new Block(w/2+120, cy, 10, h-cy, 'mirror'),
+                            new Block(w-250, cy+70, 100, h-(cy+70))
+                        ]
+                    };
+                }
+            },
+             // Level 10: 传送
+            {
+                id: 10, title: "虫洞", theme: THEMES.night,
+                hint: "影子没入虚空，又从彼端浮现",
+                lights: [{x: 150, y: 150, active: true}],
+                portals: [
+                    {x: w=>w/2-100, y: h=>h*0.7, r: 30, id: 1, target: 2}, 
+                    {x: w=>w/2+200, y: h=>h*0.5, r: 30, id: 2, target: null} 
+                ],
+                setup: (w, h) => {
+                    const cy = h * 0.6;
+                    return {
+                        player: new Player(200, cy),
+                        goal: new Vec2(w-200, cy),
+                        blocks: [
+                            new Block(150, cy+20, 100, h-(cy+20)),
+                            new Block(w/2-140, cy-50, 80, h-(cy-50)), 
+                            new Block(w-250, cy+20, 100, h-(cy+20))
+                        ]
+                    };
+                }
+            }
+        ];
+
+        function loadLevel(lvlIndex) {
+            if (lvlIndex > levels.length) lvlIndex = 1;
+            gameState.level = lvlIndex;
+            gameState.isLevelComplete = false;
+            gameState.isPaused = false;
+            gameState.activeLightIndex = 0;
+            shadows = []; portals = []; triggers = [];
+
+            const config = levels[lvlIndex - 1];
+            currentLevelData = config;
+            theme = config.theme;
+
+            let bgGradient = `linear-gradient(135deg, ${theme.bg[0]}, ${theme.bg[1]})`;
+            if(theme.bg.length > 2) bgGradient = `linear-gradient(to bottom, ${theme.bg[0]}, ${theme.bg[1]}, ${theme.bg[2]})`;
+            canvas.style.background = bgGradient;
+
+            uiLevel.textContent = `${config.title} - LEVEL ${config.id}`;
+            uiHint.textContent = config.hint;
+            uiHint.style.opacity = 1;
+            setTimeout(() => uiHint.style.opacity = 0, 5000);
+
+            switchLightBtn.style.display = config.hasSwitch ? 'block' : 'none';
+
+            const w = canvas.width; const h = canvas.height;
+            lights = config.lights.map(l => ({
+                x: typeof l.x === 'function' ? l.x(w) : l.x,
+                y: typeof l.y === 'function' ? l.y(h) : l.y,
+                active: l.active
+            }));
+
+            if (config.portals) portals = config.portals.map(p => new Portal(
+                typeof p.x === 'function' ? p.x(w) : p.x,
+                typeof p.y === 'function' ? p.y(h) : p.y,
+                p.r, p.id, p.target
+            ));
+
+            if (config.triggers) triggers = config.triggers.map(t => ({
+                x: typeof t.x === 'function' ? t.x(w) : t.x,
+                y: typeof t.y === 'function' ? t.y(h) : t.y,
+                r: t.r, active: false
+            }));
+
+            const setup = config.setup(w, h);
+            player = setup.player; goal = setup.goal; blocks = setup.blocks;
+        }
+
+        function calculateShadows() {
+            shadows = [];
+            lights.forEach((light, idx) => {
+                if (idx === gameState.activeLightIndex) {
+                    light.x += (gameState.mouseX - light.x) * 0.03;
+                    light.y += (gameState.mouseY - light.y) * 0.03;
+                }
+            });
+
+            lights.forEach(light => {
+                blocks.forEach(block => {
+                    if (block.type === 'mirror') return; 
+                    let corners = block.getCorners();
+                    let center = new Vec2(block.x + block.w/2, block.y + block.h/2);
+                    let vec = center.sub(new Vec2(light.x, light.y));
+                    let stretch = Math.min(vec.mag() * 3.0, 1500);
+                    let dir = vec.norm().mult(stretch);
+
+                    let startC, endC;
+                    if (light.x < block.x) { startC = corners[1]; endC = corners[2]; }
+                    else if (light.x > block.x + block.w) { startC = corners[0]; endC = corners[3]; }
+                    else return;
+
+                    let projEnd = startC.add(dir);
+                    let poly = [startC, projEnd, {x: projEnd.x, y: projEnd.y + 800}, {x: startC.x, y: startC.y + 800}];
+                    
+                    let reflectedShadow = null;
+                    let hasMirror = blocks.find(b => b.type === 'mirror');
+                    if (hasMirror) {
+                        if ((startC.x < hasMirror.x && projEnd.x > hasMirror.x) || (startC.x > hasMirror.x && projEnd.x < hasMirror.x)) {
+                            let intersectX = hasMirror.x + hasMirror.w/2;
+                            let t = (intersectX - startC.x) / (projEnd.x - startC.x);
+                            let intersectY = startC.y + t * (projEnd.y - startC.y);
+                            if (intersectY > hasMirror.y && intersectY < hasMirror.y + hasMirror.h) {
+                                let intersectPoint = new Vec2(intersectX, intersectY);
+                                let reflectEnd = intersectPoint.add(new Vec2(-dir.x, dir.y));
+                                reflectedShadow = { poly: [intersectPoint, reflectEnd, {x: reflectEnd.x, y: reflectEnd.y + 800}, {x: intersectPoint.x, y: intersectPoint.y + 800}] };
+                            }
+                        }
+                    }
+
+                    shadows.push({ poly: poly });
+                    if (reflectedShadow) shadows.push(reflectedShadow);
+
+                    portals.forEach(p => {
+                        if (p.targetId) {
+                            let minX = Math.min(startC.x, projEnd.x);
+                            let maxX = Math.max(startC.x, projEnd.x);
+                            if (p.x > minX && p.x < maxX) {
+                                let t = (p.x - startC.x) / (projEnd.x - startC.x);
+                                let shadowY = startC.y + t * (projEnd.y - startC.y);
+                                if (Math.abs(shadowY - p.y) < p.r + 20) {
+                                    let targetP = portals.find(tp => tp.id === p.targetId);
+                                    if (targetP) {
+                                        let outStart = new Vec2(targetP.x, targetP.y);
+                                        let outEnd = outStart.add(dir);
+                                        shadows.push({ poly: [outStart, outEnd, {x: outEnd.x, y: outEnd.y + 800}, {x: outStart.x, y: outStart.y + 800}], isPortalShadow: true });
+                                    }
+                                }
+                            }
+                        }
+                    });
+                });
+            });
+        }
+
+        function checkTriggers() {
+            triggers.forEach(t => {
+                t.active = false;
+                for (let s of shadows) {
+                    let p1 = s.poly[0]; let p2 = s.poly[1];
+                    let minX = Math.min(p1.x, p2.x); let maxX = Math.max(p1.x, p2.x);
+                    if (t.x >= minX && t.x <= maxX) {
+                         let ratio = (t.x - p1.x) / (p2.x - p1.x);
+                         let edgeY = p1.y + ratio * (p2.y - p1.y);
+                         if (t.y > edgeY && t.y < edgeY + 200) { t.active = true; break; }
+                    }
+                }
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particleSystem.updateAndDraw(ctx, canvas.width, canvas.height);
+
+            triggers.forEach(t => {
+                ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI*2);
+                ctx.fillStyle = t.active ? '#f1c40f' : 'rgba(255,255,255,0.2)'; ctx.fill();
+                ctx.strokeStyle = t.active ? '#fff' : 'rgba(255,255,255,0.5)'; ctx.stroke();
+                if(t.active) { ctx.shadowBlur = 20; ctx.shadowColor = '#f1c40f'; ctx.stroke(); ctx.shadowBlur = 0; }
+            });
+
+            ctx.fillStyle = theme.shadow; ctx.globalCompositeOperation = 'multiply';
+            shadows.forEach(s => drawRoughPoly(ctx, s.poly, theme.shadow, true));
+            ctx.globalCompositeOperation = 'source-over';
+
+            blocks.forEach(b => b.draw(ctx, theme));
+            portals.forEach(p => p.draw(ctx, gameState.time));
+
+            ctx.shadowBlur = 20; ctx.shadowColor = '#ff7675'; ctx.fillStyle = '#ff7675';
+            ctx.beginPath(); ctx.arc(goal.x, goal.y, 10 + Math.sin(gameState.time*0.005)*2, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+
+            player.draw(ctx);
+
+            lights.forEach((l, i) => {
+                let isActive = (i === gameState.activeLightIndex);
+                ctx.fillStyle = isActive ? '#fff' : 'rgba(255,255,255,0.3)';
+                ctx.beginPath(); let size = isActive ? 8 : 5; ctx.arc(l.x, l.y, size, 0, Math.PI*2); ctx.fill();
+                if (isActive) {
+                    ctx.beginPath(); ctx.arc(l.x, l.y, size + 5 + Math.sin(gameState.time*0.01)*2, 0, Math.PI*2);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
+                }
+            });
+        }
+
+        function gameLoop(timestamp) {
+            if (!gameState.isPaused && !gameState.isLevelComplete) {
+                gameState.time = timestamp; gameState.shakeSeed = Math.random();
+                blocks.forEach(b => b.update(timestamp, gameState.mouseX));
+                calculateShadows(); checkTriggers();
+                player.update(blocks, shadows, goal, triggers);
+            }
+            draw(); requestAnimationFrame(gameLoop);
+        }
+
+        function init() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            loadLevel(1); requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = init;
+        window.onresize = () => {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            loadLevel(gameState.level);
+        };
+    </script>
+</body>
+</html>
